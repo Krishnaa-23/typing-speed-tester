@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Typing Speed Tester — 30s</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#60a5fa;
+    --muted:#94a3b8;
+    --success:#34d399;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    background:linear-gradient(180deg,#071126 0%, #061426 100%);
+    color:#e6eef6;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+  .card{
+    width:100%;
+    max-width:820px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:22px;
+    box-shadow:0 10px 30px rgba(2,6,23,0.6);
+  }
+  h1{margin:0 0 6px 0;font-size:22px}
+  p.lead{color:var(--muted);margin:0 0 16px 0}
+  .controls{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+  .btn{
+    background:linear-gradient(90deg,var(--accent), #38bdf8);
+    color:#052023;border:0;padding:10px 14px;border-radius:8px;
+    cursor:pointer;font-weight:600;
+  }
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+  .meta{margin-left:auto;color:var(--muted);font-weight:600}
+  .test-area{background:#071226;border-radius:8px;padding:14px;border:1px solid rgba(255,255,255,0.03)}
+  .target{font-size:18px;line-height:1.6;color:#cfe8ff;margin-bottom:12px;min-height:72px}
+  .input-row{display:flex;gap:10px;align-items:center}
+  input[type="text"]{
+    flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);
+    background:transparent;color:inherit;font-size:16px;
+  }
+  .stats{display:flex;gap:14px;margin-top:14px;color:var(--muted);font-weight:700}
+  .stat{background:rgba(255,255,255,0.02);padding:8px 12px;border-radius:8px}
+  .result{margin-top:14px;font-size:18px}
+  .small{color:var(--muted);font-size:13px;margin-top:8px}
+  .highlight{color:var(--success);font-weight:800}
+  @media (max-width:700px){
+    .controls{flex-direction:column;align-items:stretch}
+    .meta{margin-left:0}
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Typing Speed Tester — 30 seconds</h1>
+    <p class="lead">Type as many words correctly as you can in 30 seconds. Press <strong>Start</strong> to begin.</p>
+
+    <div class="controls">
+      <button class="btn" id="startBtn">Start</button>
+      <button class="btn ghost" id="restartBtn">Restart</button>
+      <div class="meta">Time left: <span id="time">30</span>s</div>
+    </div>
+
+    <div class="test-area">
+      <div class="target" id="targetText"></div>
+      <div class="input-row">
+        <input id="typed" type="text" placeholder="Type here..." disabled />
+        <div style="width:120px;text-align:center;color:var(--muted)">Correct words: <span id="correctCount">0</span></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">WPM: <span id="wpm">0</span></div>
+        <div class="stat">Keystrokes: <span id="keys">0</span></div>
+        <div class="stat">Accuracy: <span id="acc">0%</span></div>
+      </div>
+
+      <div class="result" id="resultText"></div>
+      <div class="small">Rules: Each space-separated token you type is evaluated against the corresponding word in the target. Only exact matches count as correct words.</div>
+    </div>
+  </div>
+
+<script>
+  // Word bank and helpers
+  const wordBank = [
+    "quick","brown","fox","jumps","over","lazy","dog","coding","challenge","speed","test",
+    "javascript","python","keyboard","practice","improve","focus","accuracy","typing","fun",
+    "project","beginner","league","commit","push","github","design","create","learn","test",
+    "random","words","sample","timer","console","input","output","skill","steady","progress"
+  ];
+
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const targetTextEl = document.getElementById('targetText');
+  const typedInput = document.getElementById('typed');
+  const timeEl = document.getElementById('time');
+  const correctCountEl = document.getElementById('correctCount');
+  const wpmEl = document.getElementById('wpm');
+  const keysEl = document.getElementById('keys');
+  const accEl = document.getElementById('acc');
+  const resultText = document.getElementById('resultText');
+
+  let timer = null;
+  let totalTime = 30;
+  let timeLeft = totalTime;
+  let targetWords = [];
+  let currentIndex = 0;
+  let correctWords = 0;
+  let totalKeys = 0;
+  let totalTypedWords = 0;
+  let started = false;
+
+  function makeTarget(n=50){
+    const arr = [];
+    for(let i=0;i<n;i++){
+      arr.push(wordBank[Math.floor(Math.random()*wordBank.length)]);
+    }
+    return arr;
+  }
+
+  function renderTarget(){
+    // show first ~30 words nicely, mark current target word
+    const html = targetWords.map((w,i)=> {
+      if(i === currentIndex) return `<span style="text-decoration:underline">${w}</span>`;
+      if(i < currentIndex) return `<span style="opacity:0.4">${w}</span>`;
+      return w;
+    }).slice(0, 50).join(' ');
+    targetTextEl.innerHTML = html;
+  }
+
+  function resetAll(){
+    clearInterval(timer);
+    timeLeft = totalTime;
+    timeEl.textContent = timeLeft;
+    targetWords = makeTarget(80);
+    currentIndex = 0;
+    correctWords = 0;
+    totalKeys = 0;
+    totalTypedWords = 0;
+    started = false;
+    typedInput.value = '';
+    typedInput.disabled = true;
+    correctCountEl.textContent = '0';
+    wpmEl.textContent = '0';
+    keysEl.textContent = '0';
+    accEl.textContent = '0%';
+    resultText.textContent = '';
+    renderTarget();
+  }
+
+  function startTest(){
+    if(started) return;
+    resetAll();
+    started = true;
+    typedInput.disabled = false;
+    typedInput.focus();
+    // countdown
+    timer = setInterval(()=> {
+      timeLeft--;
+      timeEl.textContent = timeLeft;
+      if(timeLeft <= 0){
+        endTest();
+      }
+    }, 1000);
+  }
+
+  function endTest(){
+    clearInterval(timer);
+    typedInput.disabled = true;
+    // WPM measured as correct words in 30s (standard simplified)
+    const wpm = Math.round((correctWords) * (60/totalTime));
+    const acc = totalTypedWords === 0 ? 0 : Math.round((correctWords / totalTypedWords)*100);
+    wpmEl.textContent = wpm;
+    keysEl.textContent = totalKeys;
+    accEl.textContent = acc + '%';
+    resultText.innerHTML = `Time's up! <span class="highlight">${correctWords}</span> correct words • WPM ≈ <span class="highlight">${wpm}</span>`;
+  }
+
+  // When user presses space -> evaluate the typed word vs targetWords[currentIndex]
+  typedInput.addEventListener('keydown', (ev) => {
+    if(!started) return;
+    totalKeys++;
+    keysEl.textContent = totalKeys;
+    if(ev.key === ' '){
+      ev.preventDefault(); // prevent extra space
+      const typed = typedInput.value.trim();
+      if(typed.length === 0) return;
+      const target = targetWords[currentIndex] || '';
+      totalTypedWords++;
+      if(typed === target){
+        correctWords++;
+        correctCountEl.textContent = correctWords;
+      }
+      currentIndex++;
+      typedInput.value = '';
+      renderTarget();
+    } else if(ev.key === 'Enter'){
+      ev.preventDefault();
+      // also treat enter as space
+      const typed = typedInput.value.trim();
+      if(typed.length === 0) return;
+      const target = targetWords[currentIndex] || '';
+      totalTypedWords++;
+      if(typed === target){
+        correctWords++;
+        correctCountEl.textContent = correctWords;
+      }
+      currentIndex++;
+      typedInput.value = '';
+      renderTarget();
+    }
+  });
+
+  // Count normal character presses too (for keystroke count)
+  typedInput.addEventListener('input', (ev) => {
+    // We'll not double count: keydown already tallied keystrokes for key events,
+    // but some platforms may not send keydown for IME - this input handler keeps basic metric.
+  });
+
+  // Buttons
+  startBtn.addEventListener('click', ()=>{
+    startTest();
+  });
+  restartBtn.addEventListener('click', ()=>{
+    resetAll();
+  });
+
+  // init
+  resetAll();
+</script>
+</body>
+</html>
